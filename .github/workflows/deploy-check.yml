@@ -1,0 +1,63 @@
+# 本番（Xserver）とGitHubのテーマを見比べるだけのテスト
+# 本番からファイルを読み取るだけで、送信・変更・削除はしません
+name: 本番との見比べテスト（送信なし）
+
+on:
+  workflow_dispatch: # 「Run workflow」を押したときだけ動く
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: lftpを入れる
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: 本番のテーマを読み取って見比べる
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$LFTP_PASSWORD" ]; then
+            echo "::error::Secretsの FTP_SERVER / FTP_USERNAME / FTP_PASSWORD のどれかが登録されていません"
+            exit 1
+          fi
+
+          # 通信は必ず暗号化する。mirror は「本番 → GitHub側の一時フォルダ」のダウンロードだけ
+          lftp -c "
+            set cmd:fail-exit yes
+            set net:max-retries 2
+            set net:timeout 20
+            set ftp:ssl-force yes
+            set ftp:ssl-protect-data yes
+            set ssl:verify-certificate yes
+            open --env-password -u \"$FTP_USERNAME\" \"$FTP_SERVER\"
+            cls -1 front-page.php style.css functions.php
+            mirror --no-perms --parallel=2 / \"$RUNNER_TEMP/remote\"
+          "
+
+          if ! grep -q 'Theme Name' "$RUNNER_TEMP/remote/style.css"; then
+            echo "::error::接続先がテーマのフォルダではないようです。FTPアカウントの接続先を確認してください"
+            exit 1
+          fi
+
+          result=$(diff -rq --exclude=.git --exclude=.github --exclude=.DS_Store --exclude=.ftpquota "$RUNNER_TEMP/remote" . || true)
+          result=${result//"$RUNNER_TEMP/remote"/本番}
+          {
+            echo "## 本番とGitHubの見比べ結果"
+            if [ -z "$result" ]; then
+              echo "すべて同じでした"
+            else
+              echo '```'
+              echo "$result"
+              echo '```'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
