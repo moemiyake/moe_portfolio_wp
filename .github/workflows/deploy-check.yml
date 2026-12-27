@@ -44,7 +44,7 @@ jobs:
             mirror --no-perms --parallel=2 / \"$RUNNER_TEMP/remote\"
           "
 
-          if ! grep -q 'Theme Name' "$RUNNER_TEMP/remote/style.css"; then
+          if [ ! -f "$RUNNER_TEMP/remote/functions.php" ] || [ ! -f "$RUNNER_TEMP/remote/front-page.php" ]; then
             echo "::error::接続先がテーマのフォルダではないようです。FTPアカウントの接続先を確認してください"
             exit 1
           fi
