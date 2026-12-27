@@ -19,6 +19,17 @@ if ($current_term) {
 }
 $works_list = new WP_Query($args);
 $all_terms  = get_terms(array('taxonomy' => 'works_category', 'hide_empty' => true));
+
+// カテゴリーを「表示順」(ACF: category_order)の小さい順に並べる。数字がないものは最後に、名前順で並ぶ
+if ($all_terms && !is_wp_error($all_terms)) {
+    $get_order = function ($term) {
+        $order = get_term_meta($term->term_id, 'category_order', true);
+        return is_numeric($order) ? (float) $order : INF;
+    };
+    usort($all_terms, function ($a, $b) use ($get_order) {
+        return $get_order($a) <=> $get_order($b);
+    });
+}
 ?>
 
     <div class="works__fix">
