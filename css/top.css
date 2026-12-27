@@ -63,7 +63,7 @@
 .fv__roof {
     position: absolute;
     left: 0;
-    bottom: 0;
+    bottom: -1px;
     width: 100%;
     height: 15vh;
     /* 下に余白が出るのを防ぐ */
@@ -74,7 +74,7 @@
     position: absolute;
     left: var(--chimney-x);
     transform: translateX(-50%);
-    bottom: 0;
+    bottom: -1px;
     width: var(--chimney-w);
     height: var(--chimney-h);
     display: block;
