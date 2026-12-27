@@ -1,0 +1,109 @@
+# mainにpushしたら、変わったファイルだけを本番（Xserver）のテーマに送る
+# 本番のファイルは自動では消さない（GitHubで消したファイルは、必要ならFileZillaで消す）
+name: 本番へ自動デプロイ
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # 「Run workflow」から手動でも動かせる
+
+permissions:
+  contents: read
+
+# 続けてpushしても、1つずつ順番に送る
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: PHPの文法をチェックする（エラーがあれば送らない）
+        run: git ls-files -z '*.php' | xargs -0 -n1 php -l
+
+      - name: lftpを入れる
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: 変わったファイルだけを送る
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$LFTP_PASSWORD" ]; then
+            echo "::error::Secretsの FTP_SERVER / FTP_USERNAME / FTP_PASSWORD のどれかが登録されていません"
+            exit 1
+          fi
+
+          # 接続の設定（通信は必ず暗号化する）
+          connect="
+            set cmd:fail-exit yes
+            set net:max-retries 2
+            set net:timeout 20
+            set ftp:ssl-force yes
+            set ftp:ssl-protect-data yes
+            set ssl:verify-certificate yes
+            open --env-password -u \"$FTP_USERNAME\" \"$FTP_SERVER\"
+          "
+          remote="$RUNNER_TEMP/remote"
+          verify="$RUNNER_TEMP/verify"
+
+          # 1. 今の本番を読み取る。テーマのフォルダでなければ、何も送らずに止める
+          lftp -c "$connect
+            cls -1 front-page.php style.css functions.php
+            mirror --no-perms --parallel=2 / \"$remote\"
+          "
+
+          # 2. 中身が違うファイルと、新しいファイルを書き出す
+          upload=""
+          download=""
+          list=""
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              .github/*|.gitignore|.DS_Store|*/.DS_Store|*.md) continue ;;
+            esac
+            case "$file" in
+              *[\"\\\`\$]*) echo "::error::ファイル名に使えない記号があります: $file"; exit 1 ;;
+            esac
+            cmp -s "$file" "$remote/$file" && continue
+            dir=$(dirname "$file")
+            mkdir -p "$verify/$dir"
+            [ -d "$remote/$dir" ] || upload+="mkdir -p -f \"/$dir\""$'\n'
+            upload+="put \"$file\" -o \"/$file\""$'\n'
+            download+="get \"/$file\" -o \"$verify/$file\""$'\n'
+            list+="$file"$'\n'
+          done < <(git ls-files -z)
+
+          if [ -z "$list" ]; then
+            echo "送るファイルはありません（本番と同じ）" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # 3. 送る。別名で送り終えてから入れ替えるので、途中で切れても壊れたファイルが残らない
+          lftp -c "$connect
+            set xfer:use-temp-file yes
+            $upload
+          "
+
+          # 4. 送ったファイルを読み直して、同じ中身になったか確かめる
+          lftp -c "$connect
+            $download
+          "
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            cmp "$file" "$verify/$file" || { echo "::error::送ったあとの中身が違います: $file"; exit 1; }
+          done <<< "$list"
+
+          {
+            echo "## 本番に送ったファイル"
+            echo '```'
+            printf '%s' "$list"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
