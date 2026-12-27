@@ -436,22 +436,3 @@ if (loader && !prefersReducedMotion) {
   if (document.readyState === 'complete') showFogSequence();
   else window.addEventListener('load', showFogSequence);
 }
-
-
-// FVの背景パララックス(背景がゆっくり動く)
-const fvSection = document.querySelector('.fv');
-if (fvSection && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  let fvTicking = false;
-  const updateFvShift = () => {
-    const y = Math.min(window.scrollY, fvSection.offsetHeight);
-    fvSection.style.setProperty('--fv-shift', (y * 0.3) + 'px');
-    fvTicking = false;
-  };
-  window.addEventListener('scroll', () => {
-    if (!fvTicking) {
-      requestAnimationFrame(updateFvShift);
-      fvTicking = true;
-    }
-  }, { passive: true });
-  updateFvShift();
-}

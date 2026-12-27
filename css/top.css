@@ -31,8 +31,21 @@
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-    transform: translate3d(0, var(--fv-shift, 0px), 0);
-    will-change: transform;
+}
+
+/* FVの背景パララックス(スクロール量の30%だけ、ゆっくり動く) */
+@supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .fv::before {
+            animation: fv-parallax linear both;
+            animation-timeline: scroll(root);
+            animation-range: 0 100vh;
+        }
+    }
+}
+
+@keyframes fv-parallax {
+    to { transform: translateY(30vh); }
 }
 
 /* 名前の白い帯 */
