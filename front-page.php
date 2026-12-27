@@ -71,18 +71,34 @@
     <div class="swiper mySwiper">
         <div class="swiper-wrapper">
             <?php
-            $works_query = new WP_Query(array(
-                'post_type'      => 'works',
-                'posts_per_page' => 7,
-                'orderby'        => 'date',
-                'order'          => 'ASC',
-                'meta_query'     => array(
-                    array(
-                        'key'   => 'show_on_top',
-                        'value' => '1',
+            // トップに出す作品：固定ページ「Works」の「トップに表示する作品」で選んだ順に並べる
+            $works_page = get_page_by_path('works');
+            $top_works  = ($works_page && function_exists('get_field')) ? get_field('top_works', $works_page->ID, false) : array();
+
+            if (!empty($top_works)) {
+                $works_args = array(
+                    'post_type'      => 'works',
+                    'post_status'    => 'publish',
+                    'posts_per_page' => 7,
+                    'post__in'       => array_map('intval', (array) $top_works),
+                    'orderby'        => 'post__in',
+                );
+            } else {
+                // まだ1つも選んでいないときは、今までどおり「トップに表示」のチェックで出す
+                $works_args = array(
+                    'post_type'      => 'works',
+                    'posts_per_page' => 7,
+                    'orderby'        => 'date',
+                    'order'          => 'ASC',
+                    'meta_query'     => array(
+                        array(
+                            'key'   => 'show_on_top',
+                            'value' => '1',
+                        ),
                     ),
-                ),
-            ));
+                );
+            }
+            $works_query = new WP_Query($works_args);
             if ($works_query->have_posts()) :
                 while ($works_query->have_posts()) : $works_query->the_post();
                     $terms = get_the_terms(get_the_ID(), 'works_category');
