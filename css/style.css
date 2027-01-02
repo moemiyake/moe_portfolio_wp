@@ -294,8 +294,8 @@ header.is-open .header__list--sp li:nth-child(5) {
     z-index: 2;
     transform: translateX(-50%);
     font-size: 32px;
-    font-family: var(--font-en);
-    font-weight: 300;
+    font-family: 'Noto Serif JP', serif; /* FVの名前(.fv__name)とそろえる */
+    font-weight: 400;
     color: var(--color-white);
     white-space: nowrap;
 }
