@@ -65,7 +65,7 @@
                 <div class="skill__text">
                     <h4>
                         サイトデザイン<br>
-                        フロントエンドコーディング
+                        フロントエンド<wbr>コーディング
                     </h4>
                     <p>
                         ウェブサイトのデザインから、HTML / CSS / JavaScript を用いた実装までワンストップで対応可能です。WordPress化も出来ます。
