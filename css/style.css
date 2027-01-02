@@ -291,7 +291,7 @@ header.is-open .header__list--sp li:nth-child(5) {
 }
 
 header.is-open .header__name {
-    animation: header__fade-in 1s cubic-bezier(0.22, 1, 0.36, 1) 1.91s both;
+    animation: header__fade-in 1s cubic-bezier(0.22, 1, 0.36, 1) 2.24s both;
 }
 
 /* ----- PC ----- */
