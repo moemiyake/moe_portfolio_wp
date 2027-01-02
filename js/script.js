@@ -266,7 +266,7 @@ const animateFade2 = (entries2, obs2) => {
 };
 
 const options2 = {
-  threshold: 0.3,
+  rootMargin: '0px 0px -20% 0px', // 画面の下から20%より上に来たら表示(長いページでも必ず反応する)
 };
 
 // 監視ロボットを用意
